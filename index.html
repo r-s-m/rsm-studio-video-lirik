@@ -1153,6 +1153,10 @@
         </div>
         <div class="group">
           <div class="group-title">Asisten AI Claude</div>
+          <div id="aiLoginNote" style="display:none;margin-bottom:10px;padding:10px 12px;border:1px solid rgba(128,128,128,.45);border-radius:10px;font-size:12px;line-height:1.55;">
+            <b>Fitur AI perlu login Claude.</b> Di halaman ini AI tidak aktif otomatis. Buka versi claude.ai dan masuk dengan akun Claude Anda; pemakaian AI memakai kuota akun Anda sendiri. Atau masukkan API key sendiri di bawah.
+            <div style="margin-top:8px;"><a id="aiLoginLink" href="#" target="_blank" rel="noopener" class="btn-sm" style="display:inline-block;padding:8px 12px;text-decoration:none;">Buka versi claude.ai (login)</a></div>
+          </div>
           <details id="aiCfgBox" style="margin-bottom:10px;">
             <summary style="cursor:pointer;font-weight:600;">Pengaturan Sumber AI</summary>
             <small style="display:block;color:var(--muted);font-size:11px;line-height:1.5;margin:6px 0;">Di artefak claude.ai, AI aktif otomatis. Di GitHub atau file lokal, pilih API key sendiri atau URL proxy (Cloudflare Worker).</small>
@@ -5251,7 +5255,8 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     $('btnAutoSync').onclick = autoSyncFromAudio;
 
     // ==================== ASISTEN AI (Claude di dalam halaman) ====================
-    const DEFAULT_PROXY = 'https://rsm-ai.riko543210.workers.dev';
+    const DEFAULT_PROXY = '';
+    const CLAUDE_URL = 'https://claude.ai/artifact/GeXshjZm78KCBTMnbkQbnL';
     const AI_CFG_KEY = 'rsm_ai_cfg_v1';
     const aiCfg = () => { try { return JSON.parse(localStorage.getItem(AI_CFG_KEY)) || {}; } catch { return {}; } };
     function makeSample(cfg) {
@@ -5290,13 +5295,13 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       if (DEFAULT_PROXY) return makeSample({ mode: 'proxy', proxyUrl: DEFAULT_PROXY });
       return null;
     }
-    const AI_NEED = 'AI belum tersambung. Buka "Pengaturan Sumber AI" di atas: isi API key atau URL proxy (atau buka lewat artefak claude.ai).';
+    const AI_NEED = 'AI perlu login Claude. Buka versi claude.ai (tombol di atas) atau isi API key sendiri di "Pengaturan Sumber AI".';
     (() => {
       const c = aiCfg(), box = $('aiCfgBox'); if (!box) return;
       $('aiMode').value = c.mode || ''; $('aiKey').value = c.key || ''; $('aiProxy').value = c.proxyUrl || ''; $('aiModel').value = c.model || '';
       const vis = () => { const m = $('aiMode').value; $('aiKeyRow').style.display = m === 'key' ? '' : 'none'; $('aiProxyRow').style.display = m === 'proxy' ? '' : 'none'; };
       $('aiMode').onchange = vis; vis();
-      if (!(window.claude && window.claude.use)) box.open = true;
+      if (!(window.claude && window.claude.use)) { box.open = true; $('aiLoginNote').style.display = ''; $('aiLoginLink').href = CLAUDE_URL; }
       $('aiCfgSave').onclick = () => { try { localStorage.setItem(AI_CFG_KEY, JSON.stringify({ mode: $('aiMode').value, key: $('aiKey').value.trim(), proxyUrl: $('aiProxy').value.trim(), model: $('aiModel').value.trim() })); aiMsg('Pengaturan AI disimpan di browser ini.'); } catch { aiMsg('Gagal menyimpan pengaturan.'); } };
       $('aiCfgClear').onclick = () => { try { localStorage.removeItem(AI_CFG_KEY); } catch {} $('aiMode').value = ''; $('aiKey').value = ''; $('aiProxy').value = ''; $('aiModel').value = ''; vis(); aiMsg('Pengaturan AI dihapus.'); };
       $('aiTest').onclick = async () => { $('aiCfgSave').click(); const sm = await getSample(); if (!sm) return aiMsg(AI_NEED); aiMsg('Menguji koneksi...'); try { const t = await sm('Balas satu kata saja: siap'); aiMsg('Terhubung. Balasan: ' + String(t).slice(0, 40)); } catch (e) { aiMsg('Gagal: ' + ((e && e.message) || e)); } };
