@@ -555,6 +555,66 @@
     .rsm-foot { text-align: center; font-size: 11px; color: var(--muted); padding: 14px 10px 24px; letter-spacing: 0.08em; }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
+
+  <style id="studio-gelap">
+    :root { --bg:#0B0C10; --panel:#14161C; --panel-2:#1D2029; --border:#282C37; --border-hi:#383E4C;
+      --text:#F1F3F7; --muted:#969DAD; --accent:#2DD4BF; --accent-dim:rgba(45,212,191,.13); --radius:14px; }
+    html, body { height:100%; }
+    body { height:100dvh; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+    .topbar { position:static; flex-shrink:0; padding:8px 12px; background:var(--panel); }
+    .brand p, .rsm-foot { display:none; }
+    .studio { flex:1; min-height:0; width:100%; grid-template-columns:minmax(320px,44%) 1fr; grid-template-rows:minmax(0,1fr); align-items:stretch; gap:10px; padding:10px; }
+    .stage-card { position:static; display:flex; flex-direction:column; min-height:0; padding:10px; box-shadow:none; }
+    .canvas-wrap { flex:1; min-height:0; width:100%; max-width:none !important; aspect-ratio:auto !important; border:0; box-shadow:none; background:#050507; }
+    .stage-card .seg-pills, .stage-card .transport { flex-shrink:0; margin-top:8px; }
+    .transport { gap:6px; }
+    .transport > small { display:none; }
+    .transport .btn-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+    .transport button { white-space:nowrap; min-height:36px; flex-shrink:0; }
+    .jump-bar { display:flex; overflow-x:auto; scrollbar-width:none; }
+    .jump-btn { min-width:44px; min-height:30px; flex:1 0 auto; }
+    .seg-pill { min-height:32px; border-radius:999px; }
+    .dock-card { display:flex; flex-direction:column; min-height:0; padding:0; overflow:hidden; box-shadow:none; }
+    .tabs { flex-shrink:0; margin:0; padding:8px; }
+    .tab-pane.active { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:12px; }
+    .tab-pane > *, #verseList > * { flex-shrink:0; }
+    .group { background:var(--panel-2); border-color:var(--border); }
+    .choice-card, .verse-acc, .media-meta, .diag-item, .progress-box, .export-preview,
+    input[type="text"], input[type="number"], select, textarea { background:#101218; }
+    .verse-head { background:var(--panel-2); }
+    button:hover:not(:disabled) { background:#262A35; }
+    .btn-primary, .btn-primary:hover:not(:disabled) { background:var(--accent); color:#06201D; }
+    .choice-card.active, .seg-pill.active, .jump-btn.active, .tab-btn.active { background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
+    .seg-pill.active { color:#C9FFF7; }
+    .switch input:checked + .slider { background:var(--accent); }
+    .progress-fill { background:var(--accent); }
+    #toast { top:56px; bottom:auto; }
+    @media (max-width:960px) {
+      .studio { display:flex; flex-direction:column; gap:6px; padding:0; }
+      .transport button { padding:6px 8px; font-size:11.5px; min-height:32px; }
+      .transport .btn-row { gap:4px; }
+      #btnReset { font-size:0; } #btnReset::after { content:'⟲'; font-size:14px; }
+      #btnFull { font-size:0; } #btnFull::after { content:'⛶'; font-size:14px; }
+      .seg-pill { min-height:28px; padding:4px; }
+      .stage-card { flex:0 0 59%; border-width:0 0 1px; border-radius:0; padding:6px 10px 8px; }
+      .dock-card { flex:1; border:0; border-radius:0; }
+      .tabs { order:2; border-top:1px solid var(--border); border-bottom:0; padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px)); }
+      .tab-btn { flex:1 0 auto; }
+    }
+    @media (max-height:520px) and (orientation:landscape) {
+      .studio { flex-direction:row; }
+      .stage-card { flex:0 0 46%; }
+      .stage-card .seg-pills, .jump-bar { display:none; }
+    }
+    .canvas-wrap { position:relative; }
+    #emptyHint { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); font-size:13px; }
+    #emptyHint.show { display:flex; }
+    .folder > summary { cursor:pointer; font-weight:700; font-size:13px; color:var(--accent); }
+    #projList { display:flex; flex-direction:column; gap:7px; }
+    .proj-row { display:flex; gap:6px; align-items:center; background:#101218; border:1px solid var(--border); border-radius:10px; padding:8px; }
+    .proj-row div { flex:1; min-width:0; overflow-wrap:anywhere; font-size:12.5px; }
+    .proj-row small { display:block; color:var(--muted); font-size:10.5px; }
+  </style>
 </head>
 <body>
   <!-- Elemen media tersembunyi (tanpa crossOrigin agar aman untuk Blob lokal Chrome Android) -->
@@ -573,6 +633,7 @@
     <section class="stage-card">
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="stageCanvas" width="1080" height="1920"></canvas>
+        <div id="emptyHint"><span>Belum ada proyek</span><button id="btnEmptyNew" class="btn-primary">＋ Buat Proyek</button></div>
       </div>
 
       <!-- 3 Chip Mode Visual Instan -->
@@ -608,6 +669,7 @@
     <!-- KOLOM KANAN: Panel Tab Kontrol -->
     <section class="dock-card">
       <nav class="tabs" role="tablist">
+        <button class="tab-btn" data-tab="proyek">Proyek</button>
         <button class="tab-btn active" data-tab="tema">Tema</button>
         <button class="tab-btn" data-tab="efek">Efek</button>
         <button class="tab-btn" data-tab="teks">Teks</button>
@@ -617,10 +679,22 @@
         <button class="tab-btn" data-tab="diag">Diagnostik</button>
       </nav>
 
+      <div class="tab-pane" id="tab-proyek">
+        <div class="group">
+          <div class="group-title">Proyek Baru</div>
+          <label class="field">Nama proyek<input type="text" id="inpNewProj" placeholder="Contoh: Sholawat Badar" /></label>
+          <button id="btnNewProj" class="btn-primary">＋ Buat Proyek</button>
+        </div>
+        <details class="group folder" open><summary>📁 Proyek Saya</summary><div id="projList"></div></details>
+        <details class="group folder"><summary>📁 Template</summary>
+          <button class="choice-card" id="tplQasidah"><strong>Qasidah al-Kulāb</strong><small>Proyek lengkap 5 bait</small></button>
+        </details>
+      </div>
+
       <!-- TAB 1: TEMA & PRESET -->
       <div class="tab-pane active" id="tab-tema">
         <div class="group">
-          <div class="group-title">7 Preset Cepat 1-Klik</div>
+          <div class="group-title">Preset Gaya 1-Klik</div>
           <div class="grid-3" id="presetChoices">
             <button class="choice-card" data-preset="museum">
               <strong>Klasik Museum</strong><small>Perkamen + Atmosfer</small>
@@ -1210,7 +1284,7 @@
   <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3>Reset Setelan ke Default?</h3>
-      <p>Seluruh perubahan lirik, waktu, tema, dan efek akan dikembalikan ke konfigurasi awal versi 2.</p>
+      <p>Tema, efek, dan tata letak proyek ini kembali ke default. Judul dan lirik tidak dihapus.</p>
       <div class="btn-row" style="justify-content:flex-end;">
         <button id="btnModalCancel">Batal</button>
         <button id="btnModalConfirm" class="btn-danger">Ya, Reset</button>
@@ -3266,6 +3340,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 
     const DEFAULTS = {
       schemaVersion: SCHEMA_VERSION,
+      empty: false, pid: '',
       title: 'ALĀ LĀ TALŪMĀNĪ',
       subtitle: '‘Abd Yaghūts al-Ḥāritsī • Qasidah al-Kulāb',
       verses: DEFAULT_VERSES,
@@ -3352,7 +3427,34 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       }
     }
 
-    let state = loadState();
+    const LAST_KEY = STORAGE_KEY + '_terakhir', LIB_KEY = 'rsm_proyek_v1';
+    const clone = (o) => JSON.parse(JSON.stringify(o));
+    const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const noLyrics = (p) => p.verses.every((v) => !(v.ar1 || v.ar2 || v.latS1 || v.latS2 || v.tr1 || v.tr2));
+    function blankProject(keep = DEFAULTS) {
+      return { ...clone(DEFAULTS), custom: clone(keep.custom), userThemes: clone(keep.userThemes), title: '', subtitle: '', outroMain: '',
+        verses: [{ num: 'I', start: 0, end: 10, splitRatio: 0.5, ar1: '', ar2: '', latS1: '', latS2: '', latA1: '', latA2: '', tr1: '', tr2: '', ctx: '', bgWord: '', scene: -1, cap: '' }] };
+    }
+    function readLib() { try { const a = JSON.parse(localStorage.getItem(LIB_KEY)); return Array.isArray(a) ? a : []; } catch { return []; } }
+    function writeLib(a) { try { localStorage.setItem(LIB_KEY, JSON.stringify(a)); return true; } catch { return false; } }
+    // Simpan (atau perbarui) satu proyek di folder Proyek Saya
+    function archive(p) {
+      if (p.empty || !p.pid) return true;
+      const a = readLib().filter((x) => x.id !== p.pid);
+      a.unshift({ id: p.pid, time: Date.now(), state: p });
+      return writeLib(a);
+    }
+    let state = (() => {
+      let has = false; try { has = !!localStorage.getItem(STORAGE_KEY); } catch {}
+      const p = loadState();
+      if (!has || (!p.title && noLyrics(p))) p.empty = true;
+      if (p.empty) Object.assign(p, blankProject(p), { empty: true });
+      else if (!p.pid) p.pid = newId();
+      // pindahkan cadangan dari versi sebelumnya ke folder proyek
+      try { const old = localStorage.getItem(LAST_KEY); if (old) { const q = { ...clone(DEFAULTS), ...JSON.parse(old), empty: false, pid: newId() }; if (JSON.stringify(q.verses) !== JSON.stringify(p.verses) && archive(q)) localStorage.removeItem(LAST_KEY); } } catch {}
+      registerThemes(p);
+      return p;
+    })();
     let hist = [JSON.stringify(state)], hi = 0, histT = null, histBusy = false;
     function histCommit() {
       clearTimeout(histT); const j = JSON.stringify(state); if (j === hist[hi]) return;
@@ -3571,11 +3673,15 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     function startAmbient() {
       const ac = ensureAudioCtx();
       if (!ac || ambNodes) return;
+      ambNodes = buildAmbient(ac, ambGain);
+    }
+
+    function buildAmbient(ac, dest) {
       const o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = 110;
       const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 164.81;
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
       const gd = ac.createGain(); gd.gain.value = 0.22;
-      o1.connect(lp); o2.connect(lp); lp.connect(gd); gd.connect(ambGain);
+      o1.connect(lp); o2.connect(lp); lp.connect(gd); gd.connect(dest);
 
       const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = buf.getChannelData(0);
@@ -3583,10 +3689,10 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       const ns = ac.createBufferSource(); ns.buffer = buf; ns.loop = true;
       const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 460; bp.Q.value = 1.5;
       const gw = ac.createGain(); gw.gain.value = 0.08;
-      ns.connect(bp); bp.connect(gw); gw.connect(ambGain);
+      ns.connect(bp); bp.connect(gw); gw.connect(dest);
 
       o1.start(); o2.start(); ns.start();
-      ambNodes = { o1, o2, ns };
+      return { o1, o2, ns };
     }
 
     function stopAmbient() {
@@ -4345,6 +4451,8 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     function mixH(a, b, k) { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); const m = (sh) => Math.round(((x >> sh) & 255) * (1 - k) + ((y >> sh) & 255) * k); return '#' + [16, 8, 0].map((sh) => m(sh).toString(16).padStart(2, '0')).join(''); }
     function buildTheme(o, name) {
       const d = !!o.dark;
+      const hx = (c, f) => (/^#[0-9a-f]{6}$/i.test(c) ? c : f), df = DEFAULTS.custom;
+      o = { bg: hx(o.bg, df.bg), edge: hx(o.edge, df.edge), ink: hx(o.ink, df.ink), accent: hx(o.accent, df.accent), accent2: hx(o.accent2, df.accent2) };
       return { name, desc: d ? 'Tema gelap kustom' : 'Tema terang kustom', bg: o.bg, edge: o.edge, ink: o.ink, lat: mixH(o.ink, o.bg, 0.28), tr: mixH(o.ink, o.bg, 0.5),
         accent: o.accent, accent2: o.accent2, line: hexA(o.accent, 0.36), card: d ? hexA(o.edge, 0.55) : 'rgba(255,255,255,0.5)',
         vig: d ? 'rgba(0,0,0,0.42)' : 'rgba(70,50,30,0.14)', grain: hexA(o.ink, 0.03), isDark: d };
@@ -4443,6 +4551,8 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       }
     }
     function renderStage(c, W, H, sec, forceSheet = false, forExport = false) {
+      if (c === ctx) $('emptyHint').classList.toggle('show', !!state.empty);
+      if (state.empty) { c.save(); resetCtxState(c); c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); return; }
       const vw = Math.round((H * 9) / 16);
       if (forceSheet || W <= vw + 2) { wideMode = false; return renderStageCore(c, W, H, sec, forceSheet, forExport, false); }
       wideMode = true;
@@ -4875,7 +4985,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
           if (exporting) return;
           if (loopIdx !== null) loopIdx = i;
           currentTime = v.start; playOffset = currentTime; playStartPerf = performance.now();
-          if (hasMedia) mediaEl.currentTime = Math.max(0, v.start + state.offset);
+          seekMedia(v.start);
           syncUI(); render(false);
         };
         bar.appendChild(b);
@@ -4894,8 +5004,19 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       document.querySelectorAll('.jump-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
     }
 
+    // Geser media; jangan putar ulang dari awal bila posisi sudah melewati akhir audio
+    function seekMedia(t) {
+      if (!hasMedia) return;
+      const at = t + state.offset;
+      mediaEl.currentTime = Math.max(0, at);
+      if (!playing || exporting) return;
+      if (mediaDuration && at >= mediaDuration - 0.05) mediaEl.pause();
+      else if (mediaEl.paused) mediaEl.play().catch(() => {});
+    }
+
     function setPlaying(play) {
       if (exporting) return;
+      if (play && state.empty) return toast('Buat atau buka proyek dulu.');
       playing = play;
       $('btnPlay').textContent = play ? '❚❚ Jeda' : '▶ Putar';
       if (play) {
@@ -4905,8 +5026,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         playOffset = currentTime;
         playStartPerf = performance.now();
         if (hasMedia) {
-          mediaEl.currentTime = Math.max(0, currentTime + state.offset);
-          mediaEl.play().catch(() => {});
+          seekMedia(currentTime);
         }
       } else {
         previewEnd = null;
@@ -4932,7 +5052,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
           if (!lv) loopIdx = null;
           else if (currentTime >= lv.end) {
             if (now < loopCool) { /* menunggu seek media selesai */ }
-            else if (currentTime < lv.end + 0.4) { currentTime = lv.start; playOffset = lv.start; playStartPerf = now; loopCool = now + 150; if (hasMedia) mediaEl.currentTime = Math.max(0, lv.start + state.offset); }
+            else if (currentTime < lv.end + 0.4) { currentTime = lv.start; playOffset = lv.start; playStartPerf = now; loopCool = now + 150; seekMedia(lv.start); }
             else loopIdx = findActiveVerse(currentTime).idx;
           } else if (currentTime < lv.start - 0.05) loopIdx = findActiveVerse(currentTime).idx;
         }
@@ -5137,13 +5257,18 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       $('exportPreview').style.display = 'none'; $('btnExportWebm').disabled = true; $('btnCancelExport').disabled = false;
       $('expStatus').textContent = 'Menyiapkan audio & encoder...';
       let abuf = null, acodec = null;
-      if (hasMedia && mediaFile && window.AudioEncoder) {
+      if (((hasMedia && mediaFile) || state.ambientOn) && window.AudioEncoder) {
         try {
-          const ac = ensureAudioCtx();
-          const dec = await ac.decodeAudioData((await mediaFile.arrayBuffer()).slice(0));
           const off = new OfflineAudioContext(2, Math.ceil(total * 48000), 48000);
-          const src = off.createBufferSource(); src.buffer = dec; const g = off.createGain(); g.gain.value = state.volume;
-          src.connect(g); g.connect(off.destination); src.start(0, Math.max(0, state.offset));
+          if (hasMedia && mediaFile) {
+            try {
+              const ac = ensureAudioCtx();
+              const dec = await ac.decodeAudioData((await mediaFile.arrayBuffer()).slice(0));
+              const src = off.createBufferSource(); src.buffer = dec; const g = off.createGain(); g.gain.value = state.volume;
+              src.connect(g); g.connect(off.destination); src.start(0, Math.max(0, state.offset));
+            } catch (e) { if (!state.ambientOn) throw e; toast('Audio file tidak bisa diproses, hanya ambient yang dipakai.'); }
+          }
+          if (state.ambientOn) { const ag = off.createGain(); ag.gain.value = state.ambientVol * 0.35; ag.connect(off.destination); buildAmbient(off, ag); }
           abuf = await off.startRendering();
           for (const cd of ['mp4a.40.2', 'opus']) { if ((await AudioEncoder.isConfigSupported({ codec: cd, sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 })).supported) { acodec = cd; break; } }
         } catch (e) { abuf = null; toast('Audio tidak bisa diproses, video dibuat tanpa suara.'); }
@@ -5199,6 +5324,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     }
     $('btnExportWebm').onclick = async () => {
       if (exporting) return;
+      if (state.empty) return toast('Buat atau buka proyek dulu.');
       if (state.expFormat !== 'rec' && typeof VideoEncoder !== 'undefined' && window.Mp4Muxer) {
         try { return await exportMp4Pro(); }
         catch (e) { console.error(e); stopExportPro(); toast('MP4 Presisi gagal (' + ((e && e.message) || e) + '). Memakai perekam real-time.'); }
@@ -5230,11 +5356,13 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       return out;
     }
     function applyImport(text) {
-      const append = $('impMode').value === 'append';
+      const append = $('impMode').value === 'append' && !noLyrics(state);
       const base = append && state.verses.length ? state.verses[state.verses.length - 1].end : 0;
       const items = parseLyrics(text, base); if (!items.length) return toast('Tidak ada lirik yang terbaca.');
-      const vs = items.map((x, i) => blankVerse((append ? state.verses.length : 0) + i + 1, +(x.st + (append && /-->|\[/.test(text) ? base : 0)).toFixed(2), +(x.en + (append && /-->|\[/.test(text) ? base : 0)).toFixed(2), x.a1, x.a2));
+      const timed = /-->/.test(text) || /^\s*\[\d+:\d+/m.test(text);
+      const vs = items.map((x, i) => blankVerse((append ? state.verses.length : 0) + i + 1, +(x.st + (append && timed ? base : 0)).toFixed(2), +(x.en + (append && timed ? base : 0)).toFixed(2), x.a1, x.a2));
       state.verses = append ? state.verses.concat(vs) : vs;
+      if (state.empty) { state.empty = false; state.pid = newId(); }
       if (!append) { state.latMode = 'off'; }
       saveState(); buildVerseList(); buildJumpBar(); syncUI(); updateOverlapAlert(); render(false);
       toast(`${vs.length} bait diimpor. Isi terjemahan lewat asisten AI bila perlu.`);
@@ -5276,7 +5404,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
           let bg = null, bsc = 0; gaps.forEach((g) => { if (g.c > v.start + lenv * 0.25 && g.c < v.end - lenv * 0.25 && g.len > bsc) { bsc = g.len; bg = g; } });
           v.splitRatio = +(bg ? (bg.c - v.start) / lenv : ratio).toFixed(2);
         }
-        state.offset = state.offset || 0;
+        vs.forEach((v) => { v.start = +Math.max(0, v.start - state.offset).toFixed(2); v.end = +Math.max(v.start + 1, v.end - state.offset).toFixed(2); });
         saveState(); buildVerseList(); buildJumpBar(); syncUI(); updateOverlapAlert(); render(false);
         st.textContent = `Selesai: ${N} bait dipetakan, ${gaps.length} jeda suara terdeteksi (${used.size} dipakai sebagai batas). Ini perkiraan: putar, lalu rapikan dengan -0.2/+0.2 dtk atau Tap-Sync.`;
         toast('Sinkron otomatis selesai (perkiraan).');
@@ -5389,11 +5517,11 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     $('inpProj').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try {
-        const j = JSON.parse(await f.text()); const ps = j.state || j; if (!ps || !Array.isArray(ps.verses)) throw new Error('berkas bukan proyek RSM');
+        const j = JSON.parse(await f.text()); const ps = j.state || j; if (!ps || !Array.isArray(ps.verses) || !ps.verses.length) throw new Error('berkas bukan proyek RSM');
         const nf = (x, d) => { const q = parseFloat(x); return Number.isFinite(q) ? q : d; };
         ps.verses = ps.verses.map((v) => { const st = Math.max(0, nf(v.start, 0)), en = nf(v.end, st + 8); return { ...blankVerse(1, st, en > st ? en : st + 8, '', ''), ...v, start: st, end: en > st ? en : st + 8 }; });
         const merged = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...ps, schemaVersion: SCHEMA_VERSION }; if (!THEMES[merged.theme]) merged.theme = 'parchment';
-        registerThemes(merged); state = merged; saveState(); buildVerseList(); buildJumpBar(); syncControlsFromState(); syncUI(); render(false); renderPoster(); toast('Proyek dimuat.');
+        openProject({ ...merged, empty: false, pid: newId() }, 'Proyek dimuat.');
       } catch (err) { toast('Gagal memuat proyek: ' + ((err && err.message) || err)); }
     };
 
@@ -5403,7 +5531,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       Object.entries(THEMES).forEach(([key, t]) => {
         const b = document.createElement('button');
         b.className = 'choice-card' + (key === state.theme ? ' active' : '');
-        b.innerHTML = `<div class="swatches"><span class="sw" style="background:${t.bg}"></span><span class="sw" style="background:${t.ink}"></span><span class="sw" style="background:${t.accent}"></span><span class="sw" style="background:${t.accent2}"></span></div><strong>${t.name}</strong><small>${t.desc}</small>`;
+        b.innerHTML = `<div class="swatches"><span class="sw" style="background:${t.bg}"></span><span class="sw" style="background:${t.ink}"></span><span class="sw" style="background:${t.accent}"></span><span class="sw" style="background:${t.accent2}"></span></div><strong>${esc(t.name)}</strong><small>${esc(t.desc)}</small>`;
         b.onclick = () => {
           state.theme = key; saveState();
           document.querySelectorAll('#themeChoices .choice-card').forEach((x) => x.classList.remove('active'));
@@ -5414,10 +5542,12 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     }
 
     function buildVerseList() {
-      const list = $('verseList'); list.innerHTML = '';
+      const list = $('verseList');
+      const open = [...list.children].map((el) => el.classList.contains('open'));
+      list.innerHTML = '';
       state.verses.forEach((v, i) => {
         const acc = document.createElement('div');
-        acc.className = 'verse-acc' + (i === 0 ? ' open' : '');
+        acc.className = 'verse-acc' + ((open.length ? open[i] : i === 0) ? ' open' : '');
         acc.innerHTML = `
           <button class="verse-head" type="button">
             <span><strong>Bait ${esc(v.num)}</strong> · ${fmtTime(v.start)} – ${fmtTime(v.end)}</span><span>Edit ▾</span>
@@ -5470,16 +5600,16 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         });
         acc.querySelector('[data-act="jump"]').onclick = () => { currentTime = v.start; syncUI(); render(false); };
         acc.querySelector('[data-act="setNow"]').onclick = () => {
-          const t = +currentTime.toFixed(2); v.start = t;
+          const t = +currentTime.toFixed(2); v.start = t; if (v.end < t + 0.5) v.end = +(t + 0.5).toFixed(2);
           if (i > 0) state.verses[i-1].end = Math.max(state.verses[i-1].start + 0.5, t);
           saveState(); buildVerseList(); syncUI(); updateOverlapAlert();
         };
-        const nudge = (d) => { const old = v.start; v.start = Math.max(0, +(v.start + d).toFixed(2)); const pv = state.verses[i-1]; if (pv && Math.abs(pv.end - old) < 0.011) pv.end = v.start; saveState(); buildVerseList(); updateOverlapAlert(); render(false); };
+        const nudge = (d) => { const old = v.start; v.start = Math.max(0, +(v.start + d).toFixed(2)); const pv = state.verses[i-1]; if (v.end < v.start + 0.5) v.end = +(v.start + 0.5).toFixed(2); if (pv && Math.abs(pv.end - old) < 0.011) pv.end = v.start; saveState(); buildVerseList(); updateOverlapAlert(); render(false); };
         acc.querySelector('[data-act="minus"]').onclick = () => nudge(-0.2);
         acc.querySelector('[data-act="plus"]').onclick = () => nudge(0.2);
         acc.querySelector('[data-act="del"]').onclick = () => {
           if (state.verses.length <= 1) return toast('Minimal 1 bait tersisa.');
-          state.verses.splice(i, 1); saveState(); buildVerseList(); buildJumpBar(); syncUI(); updateOverlapAlert();
+          state.verses.splice(i, 1); acc.remove(); saveState(); buildVerseList(); buildJumpBar(); syncUI(); updateOverlapAlert();
         };
         list.appendChild(acc);
       });
@@ -5543,7 +5673,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     document.querySelectorAll('.seg-pill').forEach((p) => {
       p.onclick = () => { state.visualMode = p.dataset.vmode; saveState(); syncControlsFromState(); render(false); };
     });
-    document.querySelectorAll('#presetChoices .choice-card').forEach((c) => {
+    document.querySelectorAll('#presetChoices .choice-card[data-preset]').forEach((c) => {
       c.onclick = () => {
         Object.assign(state, PRESETS[c.dataset.preset]);
         saveState(); syncControlsFromState(); render(false); renderPoster();
@@ -5579,7 +5709,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     scrubber.oninput = () => {
       if (exporting) return;
       currentTime = parseFloat(scrubber.value) || 0; playOffset = currentTime; playStartPerf = performance.now();
-      if (hasMedia) mediaEl.currentTime = Math.max(0, currentTime + state.offset);
+      seekMedia(currentTime);
       syncUI(); render(false);
     };
 
@@ -5689,8 +5819,9 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       state.ambientVol = parseInt(e.target.value, 10) / 100; $('valAmbVol').textContent = `${e.target.value}%`;
       if (ambGain && state.ambientOn) ambGain.gain.value = state.ambientVol * 0.35; saveState();
     };
-    const setOff = (v) => { state.offset = Math.max(0, parseFloat(v) || 0); $('numOffset').value = state.offset.toFixed(1); $('rngOffset').value = Math.min(30, state.offset); saveState(); };
-    $('numOffset').oninput = (e) => setOff(e.target.value);
+    const setOff = (v, fromBox) => { state.offset = Math.max(0, parseFloat(v) || 0); if (!fromBox) $('numOffset').value = state.offset.toFixed(1); $('rngOffset').value = Math.min(30, state.offset); saveState(); };
+    $('numOffset').oninput = (e) => setOff(e.target.value, true);
+    $('numOffset').onchange = (e) => setOff(e.target.value);
     $('rngOffset').oninput = (e) => setOff(e.target.value);
 
     $('btnFitDur').onclick = () => {
@@ -5776,7 +5907,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       const { idx, v } = findActiveVerse(currentTime);
       if (loopIdx !== null) loopIdx = idx;
       currentTime = v.start; playOffset = v.start; playStartPerf = performance.now();
-      if (hasMedia) mediaEl.currentTime = Math.max(0, v.start + state.offset);
+      seekMedia(v.start);
       previewEnd = loopIdx !== null ? null : v.end; setPlaying(true); syncUI();
     };
     $('btnToggleTap').onclick = () => {
@@ -5787,15 +5918,16 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       const { idx } = findActiveVerse(currentTime);
       const next = state.verses[idx + 1]; if (!next) return toast('Sudah di bait terakhir.');
       const t = +currentTime.toFixed(2); state.verses[idx].end = Math.max(state.verses[idx].start + 0.5, t);
-      next.start = t; saveState(); buildVerseList(); syncUI(); updateOverlapAlert();
+      next.start = t; if (next.end < t + 0.5) next.end = +(t + 0.5).toFixed(2); saveState(); buildVerseList(); syncUI(); updateOverlapAlert();
       $('tapStatus').textContent = `Bait ${next.num} mulai pada ${fmtTime(t)}.`;
     };
     $('btnTapSplit').onclick = () => {
       const { v, local, dur } = findActiveVerse(currentTime);
-      v.splitRatio = clamp01(local / dur); saveState();
+      v.splitRatio = Math.min(0.95, Math.max(0.05, local / dur)); saveState();
       $('tapStatus').textContent = `Misra' 2 Bait ${v.num} ditandai di ${Math.round(v.splitRatio*100)}%.`;
     };
     $('btnAddVerse').onclick = () => {
+      if (state.empty) return toast('Buat atau buka proyek dulu.');
       const last = state.verses[state.verses.length - 1]; const st = last ? last.end : 0;
       state.verses.push({ num: ROMANS[state.verses.length] || String(state.verses.length+1), start: +st.toFixed(2), end: +(st+10).toFixed(2), splitRatio: 0.5, ar1: '...', ar2: '...', latS1: '', latS2: '', latA1: '', latA2: '', tr1: '', tr2: '', ctx: '', bgWord: '' });
       saveState(); buildVerseList(); buildJumpBar(); syncUI();
@@ -5813,9 +5945,10 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     $('btnModalCancel').onclick = () => $('confirmModal').classList.remove('open');
     $('btnModalConfirm').onclick = () => {
       $('confirmModal').classList.remove('open');
-      try { localStorage.removeItem(STORAGE_KEY); } catch {}
       if (playing) setPlaying(false);
-      state = JSON.parse(JSON.stringify(DEFAULTS));
+      const { title, subtitle, verses, outroMain, empty, pid, userThemes, custom } = state;
+      state = { ...clone(DEFAULTS), title, subtitle, verses, outroMain, empty, pid, userThemes, custom };
+      registerThemes(state);
       saveState(); syncControlsFromState(); buildJumpBar(); buildVerseList(); syncUI(); updateOverlapAlert(); render(false); renderPoster(); updateDiagnostics();
       toast('Setelan dikembalikan ke default v2.');
     };
@@ -5823,7 +5956,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     // ==================== LOOP, UNDO/REDO, PINTASAN, EKSPOR SRT/LRC ====================
     function seekTo(t) {
       t = Math.max(0, Math.min(getTotalDuration(), t)); currentTime = t; playOffset = t; playStartPerf = performance.now();
-      if (hasMedia) mediaEl.currentTime = Math.max(0, t + state.offset);
+      seekMedia(t);
       if (loopIdx !== null) loopIdx = findActiveVerse(t).idx;
       syncUI(); render(false);
     }
@@ -5899,6 +6032,51 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     syncUI();
     updateOverlapAlert();
     ensureFontsLoaded().then(() => { render(false); renderPoster(); updateDiagnostics(); });
+    // ==================== PROYEK & TEMPLATE ====================
+    function openProject(p, msg) {
+      if (exporting || extracting) return toast('Tunggu proses selesai.');
+      setPlaying(false);
+      if (!archive(state)) return toast('Penyimpanan penuh. Hapus proyek lama atau Simpan Proyek ke file dulu.');
+      $('btnClearMedia').onclick();
+      bgImg = null; if (bgVid) bgVid.pause(); bgVid = null;
+      loopIdx = null; paintLoop(); currentTime = 0;
+      state = p; registerThemes(state); if (!THEMES[state.theme]) state.theme = 'parchment';
+      clearTimeout(histT); hist = [JSON.stringify(state)]; hi = 0;
+      saveState(); archive(state); syncControlsFromState(); buildVerseList(); buildJumpBar(); syncUI(); updateOverlapAlert(); render(false); renderPoster(); buildProjList();
+      toast(msg);
+    }
+    const keepThemes = () => ({ custom: clone(state.custom), userThemes: clone(state.userThemes) });
+    function buildProjList() {
+      const box = $('projList'); box.innerHTML = '';
+      const a = readLib().filter((x) => x.id !== state.pid);
+      if (!state.empty) a.unshift({ id: state.pid, time: Date.now(), state });
+      if (!a.length) { box.innerHTML = '<small style="color:var(--muted)">Belum ada proyek tersimpan.</small>'; return; }
+      a.forEach((x) => {
+        const cur = x.id === state.pid, row = document.createElement('div');
+        row.className = 'proj-row';
+        row.innerHTML = `<div><strong>${esc(x.state.title || 'Tanpa judul')}</strong><small>${cur ? 'Sedang dibuka' : esc(new Date(x.time).toLocaleString('id-ID'))}</small></div>${cur ? '' : '<button class="btn-sm" data-a="open">Buka</button><button class="btn-sm btn-danger" data-a="del">Hapus</button>'}`;
+        if (!cur) {
+          row.querySelector('[data-a="open"]').onclick = () => openProject({ ...clone(DEFAULTS), ...x.state, ...keepThemes(), pid: x.id, empty: false }, 'Proyek dibuka.');
+          const del = row.querySelector('[data-a="del"]');
+          del.onclick = () => {
+            if (del.textContent !== 'Yakin?') { del.textContent = 'Yakin?'; setTimeout(() => { del.textContent = 'Hapus'; }, 3000); return; }
+            writeLib(readLib().filter((y) => y.id !== x.id)); buildProjList();
+          };
+        }
+        box.appendChild(row);
+      });
+    }
+    $('btnNewProj').onclick = () => {
+      const name = $('inpNewProj').value.trim() || 'Proyek ' + (readLib().length + 1);
+      openProject({ ...blankProject(state), title: name, pid: newId() }, `Proyek "${name}" dibuat.`);
+      $('inpNewProj').value = '';
+    };
+    $('btnEmptyNew').onclick = () => { document.querySelector('[data-tab="proyek"]').click(); $('inpNewProj').focus(); };
+    $('tplQasidah').onclick = () => openProject({ ...clone(DEFAULTS), ...keepThemes(), pid: newId() }, 'Template dibuat sebagai proyek baru.');
+    document.querySelector('[data-tab="proyek"]').addEventListener('click', buildProjList);
+    buildProjList();
+    if (state.empty) document.querySelector('[data-tab="proyek"]').click();
+
     requestAnimationFrame(loop);
   })();
   </script>
