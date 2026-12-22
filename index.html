@@ -701,12 +701,14 @@
         <div class="group">
           <div class="group-title">Latar Kustom</div>
           <div class="grid-2">
-            <label class="field">Jenis Latar<select id="selBgMode"><option value="theme">Ikuti Tema</option><option value="gradient">Gradien Bergerak</option><option value="image">Gambar Sendiri</option></select></label>
+            <label class="field">Jenis Latar<select id="selBgMode"><option value="theme">Ikuti Tema</option><option value="gradient">Gradien Bergerak</option><option value="image">Gambar Sendiri</option><option value="video">Video Sendiri</option></select></label>
             <label class="field">Pilih Gambar<input type="file" id="bgFile" accept="image/*" /></label>
-            <label class="field">Gelapkan Gambar <span class="val" id="valBgDim">35%</span><input type="range" id="rngBgDim" min="0" max="90" value="35" /></label>
-            <label class="field">Kaburkan Gambar <span class="val" id="valBgBlur">0px</span><input type="range" id="rngBgBlur" min="0" max="24" step="1" value="0" /></label>
+            <label class="field">Pilih Video Latar<input type="file" id="bgVideoFile" accept="video/*,.mp4,.webm,.mov,.m4v" /></label>
+            <label class="field">Kecepatan Video <span class="val" id="valBgVidRate">100%</span><input type="range" id="rngBgVidRate" min="25" max="200" value="100" /></label>
+            <label class="field">Gelapkan Latar <span class="val" id="valBgDim">35%</span><input type="range" id="rngBgDim" min="0" max="90" value="35" /></label>
+            <label class="field">Kaburkan Latar <span class="val" id="valBgBlur">0px</span><input type="range" id="rngBgBlur" min="0" max="24" step="1" value="0" /></label>
           </div>
-          <small style="color:var(--muted);font-size:11px;">Gambar latar tidak tersimpan otomatis; pilih ulang setelah memuat halaman.</small>
+          <small style="color:var(--muted);font-size:11px;">Gambar/video latar tidak tersimpan otomatis; pilih ulang setelah memuat halaman. Video diputar ulang (loop), tanpa suara, dan memenuhi layar. Ekspor MP4 dengan latar video lebih lama karena tiap frame disinkronkan; pakai klip pendek (10–30 dtk) beresolusi 720p–1080p.</small>
         </div>
 
         <div class="group">
@@ -3317,7 +3319,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       ctxMode: 'card', ctxOnly: '', vizPos: 'card', vizX: 0, vizY: 0, vizW: 0.5, vizH: 1,
       ctxStyle: 'glass', ctxSize: 1, ctxIcon: 'none', ctxAnim: 'fade', ctxAlign: 'center',
       emblem: 'auto', emblemSize: 1.2, emblemY: 0, emblemAnim: 'pulse', emblemRing: true, emblemText: 'RSM',
-      ratio: '9:16', bgMode: 'theme', bgDim: 0.35, bgBlur: 0, viz: 'none',
+      ratio: '9:16', bgMode: 'theme', bgDim: 0.35, bgBlur: 0, bgVidRate: 1, viz: 'none',
       custom: { bg: '#14202B', edge: '#0A1118', ink: '#F5EFE2', accent: '#E0B25C', accent2: '#4FA3A5', dark: true }, userThemes: [],
       outroTitle: 'RSM · STUDIO VIDEO LIRIK', outroMain: 'أَلَا لَا تَلُومَانِي'
     };
@@ -4396,7 +4398,28 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     }
 
     // ==================== LATAR KUSTOM & MODE LEBAR ====================
-    let wideMode = false, bgImg = null;
+    let wideMode = false, bgImg = null, bgVid = null, bgVidUrl = null, bgSeekLock = false;
+    const bgVidTarget = (t) => { const d = bgVid.duration; return (d > 0 && isFinite(d)) ? ((t * (state.bgVidRate || 1)) % d) : 0; };
+    function syncBgVideo() {
+      const v = bgVid; if (!v) return;
+      v.playbackRate = Math.max(0.0625, Math.min(16, state.bgVidRate || 1));
+      const tg = bgVidTarget(currentTime), d = v.duration || 0;
+      if (playing) {
+        if (v.paused) { v.currentTime = tg; v.play().catch(() => {}); }
+        else { const df = Math.abs(v.currentTime - tg); if (df > 0.6 && df < d - 0.6) v.currentTime = tg; }
+      } else {
+        if (!v.paused) v.pause();
+        if (!v.seeking && Math.abs(v.currentTime - tg) > 0.05) v.currentTime = tg;
+      }
+    }
+    function seekBgVideo(t) {
+      return new Promise((res) => {
+        const v = bgVid, tg = bgVidTarget(t);
+        if (Math.abs(v.currentTime - tg) < 0.001 && v.readyState >= 2) return res();
+        let done = false; const fin = () => { if (done) return; done = true; v.removeEventListener('seeked', fin); res(); };
+        v.addEventListener('seeked', fin); v.currentTime = tg; setTimeout(fin, 1500);
+      });
+    }
     function drawBackdrop(c, w, h, t) {
       const g = c.createRadialGradient(w * 0.5, h * 0.44, w * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
       g.addColorStop(0, t.bg); g.addColorStop(1, t.edge); c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -4410,6 +4433,12 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight, sc = Math.max(w / iw, h / ih) * (state.bgBlur > 0 ? 1.08 : 1);
         c.save(); if (state.bgBlur > 0 && 'filter' in c) c.filter = `blur(${state.bgBlur * (Math.min(w, h) / 1080)}px)`;
         c.drawImage(bgImg, (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc); c.restore();
+        c.fillStyle = hexA(t.edge, state.bgDim); c.fillRect(0, 0, w, h);
+      } else if (state.bgMode === 'video' && bgVid && bgVid.readyState >= 2 && bgVid.videoWidth) {
+        if (!bgSeekLock) syncBgVideo();
+        const iw = bgVid.videoWidth, ih = bgVid.videoHeight, sc = Math.max(w / iw, h / ih) * (state.bgBlur > 0 ? 1.08 : 1);
+        c.save(); if (state.bgBlur > 0 && 'filter' in c) c.filter = `blur(${state.bgBlur * (Math.min(w, h) / 1080)}px)`;
+        c.drawImage(bgVid, (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc); c.restore();
         c.fillStyle = hexA(t.edge, state.bgDim); c.fillRect(0, 0, w, h);
       }
     }
@@ -5090,6 +5119,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     let proCancel = false, proRunning = false;
     const yieldNow = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
     function stopExportPro() {
+      bgSeekLock = false;
       proRunning = false; exporting = false;
       $('btnExportWebm').disabled = false; $('btnCancelExport').disabled = true; $('btnPlay').textContent = '▶ Putar';
       render(false);
@@ -5102,8 +5132,8 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       let ok = (await VideoEncoder.isConfigSupported(vcfg)).supported;
       for (const cd of ['640033', '640034', '4D4028', '42E01F']) { if (ok) break; vcfg.codec = 'avc1.' + cd; ok = (await VideoEncoder.isConfigSupported(vcfg)).supported; }
       if (!ok) throw new Error('H.264 tidak didukung perangkat ini');
-      exporting = true; proRunning = true; proCancel = false; playing = false;
-      if (hasMedia) mediaEl.pause();
+      exporting = true; proRunning = true; proCancel = false; playing = false; bgSeekLock = true;
+      if (hasMedia) mediaEl.pause(); if (bgVid) bgVid.pause();
       $('exportPreview').style.display = 'none'; $('btnExportWebm').disabled = true; $('btnCancelExport').disabled = false;
       $('expStatus').textContent = 'Menyiapkan audio & encoder...';
       let abuf = null, acodec = null;
@@ -5142,6 +5172,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         if (encErr) throw encErr;
         const tt = i / fps; currentTime = Math.min(tt, total); wallTime = tt;
         if (abuf) setVizFromBuffer(abuf, tt);
+        if (state.bgMode === 'video' && bgVid && bgVid.readyState >= 1) await seekBgVideo(tt);
         render(true);
         const vf = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
         venc.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
@@ -5581,8 +5612,18 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     SIMPLE.forEach(([id, key]) => bindVal(id, key));
     bindRange('rngPatOp', 'valPatOp', 'patOpacity'); bindRange('rngPatSc', 'valPatSc', 'patScale'); bindRange('rngPatSp', 'valPatSp', 'patSpeed');
     bindRange('rngEmSz', 'valEmSz', 'emblemSize'); bindRange('rngEmY', 'valEmY', 'emblemY'); bindRange('rngCtxSz', 'valCtxSz', 'ctxSize'); bindRange('rngLyStroke', 'valLyStroke', 'lyStroke', 'px', 1); bindRange('rngLyShadow', 'valLyShadow', 'lyShadow', 'px', 1); bindRange('rngBeatBpm', 'valBeatBpm', 'beatBpm', ' BPM', 1); bindRange('rngBeatAmt', 'valBeatAmt', 'beatAmt'); bindRange('rngVizY', 'valVizY', 'vizY'); bindRange('rngVizX', 'valVizX', 'vizX'); bindRange('rngVizW', 'valVizW', 'vizW'); bindRange('rngVizH', 'valVizH', 'vizH');
-    bindRange('rngBgDim', 'valBgDim', 'bgDim'); bindRange('rngBgBlur', 'valBgBlur', 'bgBlur', 'px', 1);
+    bindRange('rngBgDim', 'valBgDim', 'bgDim'); bindRange('rngBgVidRate', 'valBgVidRate', 'bgVidRate'); bindRange('rngBgBlur', 'valBgBlur', 'bgBlur', 'px', 1);
     $('selLatFont').onchange = async (e) => { state.latFont = e.target.value; saveState(); await ensureFontsLoaded(); render(false); renderPoster(); };
+    $('bgVideoFile').onchange = (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (bgVid) { try { bgVid.pause(); } catch {} } if (bgVidUrl) URL.revokeObjectURL(bgVidUrl);
+      const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('muted', '');
+      v.addEventListener('loadeddata', () => render(false));
+      v.addEventListener('seeked', () => { if (!bgSeekLock) render(false); });
+      v.onerror = () => toast('Video latar tidak bisa dibaca browser ini. Coba MP4 (H.264) atau WebM.');
+      bgVidUrl = URL.createObjectURL(f); v.src = bgVidUrl; bgVid = v;
+      state.bgMode = 'video'; $('selBgMode').value = 'video'; saveState(); toast(f.size > 200 * 1024 * 1024 ? 'Video dipasang, tetapi berukuran besar; klip pendek lebih lancar.' : 'Video latar dipasang.');
+    };
     $('bgFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; bgImg = new Image(); bgImg.onload = () => { render(false); }; bgImg.src = URL.createObjectURL(f); state.bgMode = 'image'; $('selBgMode').value = 'image'; saveState(); toast('Gambar latar dipasang.'); };
     // Editor tema kustom
     const cbRead = () => ({ bg: $('cbBg').value, edge: $('cbEdge').value, ink: $('cbInk').value, accent: $('cbAcc').value, accent2: $('cbAcc2').value, dark: $('cbDark').value === '1' });
